@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AppMode, Character, AppLanguage } from '../types';
 import {
   ChevronLeft,
@@ -12,9 +12,11 @@ import {
   BookOpen,
   LogOut,
   Globe,
+  Phone,
 } from 'lucide-react';
 import { getTranslation } from '../utils/i18n';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PhoneModal } from './PhoneModal';
 
 interface HeaderProps {
   activeMode: AppMode;
@@ -48,6 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
 }) => {
   const t = getTranslation(language);
+  const [phoneOpen, setPhoneOpen] = useState(false);
 
   return (
     <header className="bg-[#241b22]/95 backdrop-blur-md border-b border-[#3d2b38]/70 px-3 sm:px-4 py-2.5 z-40 sticky top-0 shrink-0">
