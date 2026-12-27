@@ -40,6 +40,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
   const [relationship, setRelationship] = useState('');
   const [model, setModel] = useState('gemini-3.1-flash-lite');
   const [systemPrompt, setSystemPrompt] = useState('');
+  const [talkDifficulty, setTalkDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [memories, setMemories] = useState<string[]>([]);
   const [newMemoryInput, setNewMemoryInput] = useState('');
 
@@ -58,6 +59,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
       setModel(characterToEdit.model || 'gemini-3.1-flash-lite');
       setSystemPrompt(characterToEdit.systemPrompt || '');
       setMemories(characterToEdit.memories || []);
+      setTalkDifficulty(characterToEdit.talkDifficulty || 'medium');
     } else {
       setName('');
       setAvatar('');
@@ -69,6 +71,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
       setModel('gemini-3.1-flash-lite');
       setSystemPrompt('');
       setMemories([]);
+      setTalkDifficulty('medium');
     }
   }, [characterToEdit, isOpen]);
 
