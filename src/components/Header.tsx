@@ -53,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [phoneOpen, setPhoneOpen] = useState(false);
 
   return (
+    <>
     <header className="bg-[#241b22]/95 backdrop-blur-md border-b border-[#3d2b38]/70 px-3 sm:px-4 py-2.5 z-40 sticky top-0 shrink-0">
       <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
         {/* Left: Back + Avatar + Name + Chapter */}
@@ -235,6 +236,16 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#ff85a2]" />
             )}
           </button>
+            {/* Phone Button */}
+<button
+  onClick={() => setPhoneOpen(true)}
+  className="p-2 rounded-full bg-[#2e222c] border-[#3d2b38] text-[#c4b5c0] hover:text-white transition-colors"
+  title="Phone"
+  aria-label="Phone"
+>
+  <Phone className="w-4 h-4" />
+</button>
+
 
           {/* Profile Button */}
           <button
@@ -250,5 +261,11 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
     </header>
+      <PhoneModal
+  isOpen={phoneOpen}
+  onClose={() => setPhoneOpen(false)}
+  character={activeCharacter}
+/>
+</>
   );
 };
