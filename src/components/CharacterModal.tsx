@@ -129,6 +129,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
       model,
       systemPrompt: systemPrompt.trim(),
       memories,
+      talkDifficulty,
     });
     onClose();
   };
@@ -340,6 +341,36 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Talk Difficulty */}
+<div>
+  <label className="block text-xs font-bold text-white mb-2">
+    စကားပြောရခက်လွယ်အဆင့်
+  </label>
+  <div className="flex gap-2">
+    {(['easy', 'medium', 'hard'] as const).map((level) => (
+      <button
+        key={level}
+        type="button"
+        onClick={() => setTalkDifficulty(level)}
+        className={`flex-1 py-2 rounded-xl border text-sm font-semibold transition-colors ${
+          talkDifficulty === level
+            ? 'bg-[#ff85a2] text-black border-[#ff85a2]'
+            : 'bg-[#2e222c] text-white border-[#3d2b38] hover:border-[#ff85a2]'
+        }`}
+      >
+        {level === 'easy' ? 'လွယ်' : level === 'medium' ? 'အလယ်အလတ်' : 'ခက်'}
+      </button>
+    ))}
+  </div>
+  <p className="text-[11px] text-[#c4b5c0] mt-1.5">
+    {talkDifficulty === 'easy'
+      ? 'ပွင့်ပွင့်လင်းလင်း၊ နွေးထွေးစွာ စကားပြောမည်'
+      : talkDifficulty === 'medium'
+      ? 'ပုံမှန်အတိုင်း စကားပြောမည်'
+      : 'အေးစက်ပြီး စကားနည်းမည်၊ ယုံကြည်မှုရမှ ပျော့ပျောင်းလာမည်'}
+  </p>
+</div>
 
           {/* System Prompt (Optional Override) */}
           <div>
