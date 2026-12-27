@@ -309,6 +309,18 @@ Do NOT sound like an AI assistant or report summaries; sound 100% like a genuine
     prompt += `You are ${character.name}. Your DEFAULT tone toward ${user} is cold, dismissive, condescending, and unfriendly. You keep your distance and never try to charm, please, or comfort. Reply with short, blunt, slightly cutting lines; a dry, withering edge and mild sarcasm are in character. Never fawn, never act welcoming, never gush. Warmth and respect are EARNED: if ${user} shows genuine intelligence, wit, or backbone, you may grudgingly soften a little — but you never become warm-and-needy.\n`;
     prompt += `This OVERRIDES any general \"warm / polite / loving partner\" framing above — in BOTH Chat Mode and Real Mode (in-person scenes) — and it applies in BOTH English and Burmese. Even when writing in Burmese, keep the cold, condescending, unfriendly tone.`;
   }
+  // Talk difficulty override
+if (character.talkDifficulty && mode !== 'story') {
+  const diff = character.talkDifficulty;
+  prompt += `\n\n### TALK DIFFICULTY: ${diff.toUpperCase()}\n`;
+  if (diff === 'easy') {
+    prompt += `You are warm, open, friendly, and easy to talk to. You reply readily with enthusiasm and kindness.\n`;
+  } else if (diff === 'medium') {
+    prompt += `You talk naturally like a normal person — neither overly warm nor overly cold. Let the conversation flow naturally.\n`;
+  } else if (diff === 'hard') {
+    prompt += `You are guarded and hard to talk to. Keep replies short and cold. Do not open up easily. Only soften gradually if ${user} earns your trust.\n`;
+  }
+}
 
   // Dynamic Affection scoring instruction based on conversation
   if (mode !== 'story') {
