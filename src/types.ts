@@ -135,6 +135,7 @@ export interface Character {
   rude?: boolean;
   initialChatGreeting?: string;
   initialMeetGreeting?: string;
+  talkDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
 export interface UserProfile {
