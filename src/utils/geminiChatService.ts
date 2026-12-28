@@ -323,15 +323,17 @@ if (character.talkDifficulty && mode !== 'story') {
 }
 
   // Dynamic Affection scoring instruction based on conversation
-  if (mode !== 'story') {
-  prompt += `\n\n### DYNAMIC AFFECTION & RELATIONSHIP TRACKING:
-Evaluate how the user's latest interaction impacts your emotional affection and bond:
-- If user is sweet, attentive, loving, supportive, complimentary, funny, or respectful: increase affection (+1 to +3)
-- If user is neutral, casual, friendly greeting: 0 or +1
-- If user is cold, dismissive, demanding, insulting, disrespectful, hurtful, or abusive: decrease affection (-1 to -3)
+      // Dynamic Affection scoring instruction based on conversation (STRICT)
+    if (mode !== 'story') {
+      prompt += `\n\n### DYNAMIC AFFECTION & RELATIONSHIP TRACKING (STRICT — HARD TO EARN):
+Affection is HARD to earn. Most casual messages should give 0.
+- Default / casual / neutral / friendly / normal conversation: ALWAYS give 0.
+- Only give +1 for a genuinely meaningful, emotional, vulnerable, or heartfelt moment (e.g. deep confession, sincere apology, comforting words during hard times, a real promise, or a moment of true understanding).
+- Give +2 or +3 ONLY for an exceptionally rare, life-changing or deeply intimate moment — this should almost never happen.
+- If user is cold, dismissive, demanding, insulting, disrespectful, hurtful, or abusive: decrease affection (-1 to -3).
 Append your evaluation at the very end of your response on a new line in this exact format:
 [AFFECTION:+1] or [AFFECTION:-2] or [AFFECTION:0]`;
-  }
+    }
 
   return prompt;
 }
