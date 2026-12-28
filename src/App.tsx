@@ -169,7 +169,7 @@ export default function App() {
 
   // Progression logic (Affection, Trust, Streak, Level)
   const applyProgression = (c: Character, affectionDelta: number = 0): Character => {
-  const clampedAffection = Math.max(-3, Math.min(3, affectionDelta));
+  const clampedAffection = Math.max(-3, Math.min(1, affectionDelta));
   const newAffection = Math.min(100, Math.max(0, (c.affection || 0) + clampedAffection));
   const trustGain = clampedAffection > 0 ? 1 : 0;
   const newTrust = Math.min(100, Math.max(0, (c.trust || 0) + trustGain));
