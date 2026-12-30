@@ -1236,6 +1236,28 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
       }
     }
   };
+  /* ============================================================
+   Group Chat Functions
+   ============================================================ */
+const handleCreateGroup = (name: string, characterIds: string[]) => {
+  const newGroup: GroupChat = {
+    id: `group-${Date.now()}`,
+    name: name.trim() || 'New Group',
+    characterIds,
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  const next = [newGroup, ...groups];
+  setGroups(next);
+  saveGroups(next);
+};
+
+const handleDeleteGroup = (groupId: string) => {
+  const next = groups.filter((g) => g.id !== groupId);
+  setGroups(next);
+  saveGroups(next);
+};
 
   // Compute unread count for bottom nav badge
   const unreadChatCount = characters.filter(
