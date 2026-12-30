@@ -1260,6 +1260,9 @@ const handleDeleteGroup = (groupId: string) => {
   setGroups(next);
   saveGroups(next);
 };
+  const handleOpenGroup = (groupId: string) => {
+  setActiveGroupId(groupId);
+};
   const handleSendGroupMessage = async (groupId: string, text: string) => {
   const group = groups.find((g) => g.id === groupId);
   if (!group || !text.trim()) return;
