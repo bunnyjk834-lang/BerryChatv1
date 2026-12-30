@@ -69,6 +69,7 @@ export default function App() {
   // Story Mode (interactive choose-your-own-adventure, separate from character chats)
   const [stories, setStories] = useState<StorySession[]>(() => getStoredStories());
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
+  const [groups, setGroups] = useState<GroupChat[]>(() => getStoredGroups());
 
   // UI Modals & Drawers
   const [isCharacterModalOpen, setIsCharacterModalOpen] = useState(false);
