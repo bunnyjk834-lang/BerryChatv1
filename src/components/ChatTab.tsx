@@ -13,6 +13,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { getTranslation, localizeCharacter } from '../utils/i18n';
+import { GroupCreateModal } from './GroupCreateModal';
 
 interface ChatTabProps {
   characters: Character[];
@@ -49,6 +50,7 @@ onDeleteGroup,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
 
   const t = getTranslation(language);
 
@@ -110,6 +112,54 @@ onDeleteGroup,
 
   return (
     <div className="relative flex-1 flex flex-col h-full bg-[#1a1218] overflow-hidden">
+      {/* Group Create Button */}
+<div className="px-4 pt-3 pb-2">
+  <button
+    onClick={() => setIsGroupModalOpen(true)}
+    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#2e222c] border border-[#3d2b38] text-white text-sm font-semibold hover:border-[#ff85a2] transition-colors"
+  >
+    <Users className="w-4 h-4 text-[#ff85a2]" />
+    {language === 'my' ? 'အုပ်စုအသစ်ဖန်တီးရန်' : 'Create New Group'}
+  </button>
+</div>
+
+{/* Group Chat List */}
+{groups.length > 0 && (
+  <div className="px-4 pb-2 space-y-2">
+    {groups.map((group) => {
+      const groupChars = group.characterIds
+        .map((id) => characters.find((c) => c.id === id))
+        .filter((c): c is Character => !!c);
+      return (
+        <div
+          key={group.id}
+          className="flex items-center gap-3 p-3 rounded-xl bg-[#2e222c] border border-[#3d2b38] hover:border-[#ff85a2] cursor-pointer"
+          onClick={() => onOpenGroup(group.id)}
+        >
+          <div className="flex -space-x-2">
+            {groupChars.slice(0, 3).map((c) => (
+              <img
+                key={c.id}
+                src={c.avatar}
+                alt={c.name}
+                className="w-8 h-8 rounded-full object-cover border-2 border-[#241b22]"
+              />
+            ))}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-white text-sm font-semibold truncate">
+              {group.name}
+            </div>
+            <div className="text-[#c4b5c0] text-[11px]">
+              {groupChars.length} members
+            </div>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+)}
+
       {/* Header */}
       <div className="px-4 py-3.5 bg-[#241b22]/95 backdrop-blur-md border-b border-[#3d2b38] shrink-0">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
@@ -307,5 +357,12 @@ onDeleteGroup,
         </div>
       )}
     </div>
+    <GroupCreateModal
+  isOpen={isGroupModalOpen}
+  onClose={() => setIsGroupModalOpen(false)}
+  characters={characters}
+  onCreate={onCreateGroup}
+  language={language}
+/>
   );
 };
