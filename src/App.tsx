@@ -35,6 +35,9 @@ import { splitIntoBubbles, bubbleDelayMs } from './utils/chatBubbles';
 import { AlertCircle, X } from 'lucide-react';
 import { getTranslation, localizeCharacter } from './utils/i18n';
 
+// Code-split the heavy / rarely-opened screens & modals so the browser only
+// downloads them when actually used (improves initial load & INP). Pure
+// performance change — no behaviour difference, just a brief spinner on first open.
 const RealModeView = React.lazy(() => import('./components/RealModeView').then((m) => ({ default: m.RealModeView })));
 const StoryModeView = React.lazy(() => import('./components/StoryModeView').then((m) => ({ default: m.StoryModeView })));
 const CharacterModal = React.lazy(() => import('./components/CharacterModal').then((m) => ({ default: m.CharacterModal })));
@@ -61,14 +64,16 @@ export default function App() {
   const [selectedModel, setSelectedModel] = useState<string>(() => getSelectedModel());
   const [language, setLanguage] = useState<AppLanguage>(() => getStoredLanguage());
 
+  // Theme ('dark' default; 'light' opt-in) persisted between sessions
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('berrychat_theme') || 'light');
 
+  // Story Mode (interactive choose-your-own-adventure, separate from character chats)
   const [stories, setStories] = useState<StorySession[]>(() => getStoredStories());
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
-
   const [groups, setGroups] = useState<GroupChat[]>(() => getStoredGroups());
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
 
+  // UI Modals & Drawers
   const [isCharacterModalOpen, setIsCharacterModalOpen] = useState(false);
   const [characterToEdit, setCharacterToEdit] = useState<Character | null>(null);
   const [profileModalCharacter, setProfileModalCharacter] = useState<Character | null>(null);
@@ -78,6 +83,7 @@ export default function App() {
   const [isDonateModalOpen, setIsDonateModalOpen] = useState(false);
   const [viewingEncounter, setViewingEncounter] = useState<MeetEncounter | null>(null);
 
+  // Status, Affection, & Errors
   const [affectionNotification, setAffectionNotification] = useState<{
     delta: number;
     timestamp: number;
@@ -90,11 +96,13 @@ export default function App() {
 
   const t = getTranslation(language);
 
+  // Active Character
   const activeCharacter: Character =
     characters.find((c) => c.id === activeCharacterId) ||
     characters[0] ||
     normalizeCharacter({ name: 'Companion' });
 
+  // Active Session / Chapter
   const activeSession: Session =
     activeCharacter.sessions?.find((s) => s.id === activeCharacter.activeSessionId) ||
     activeCharacter.sessions?.[0] || {
@@ -104,9 +112,11 @@ export default function App() {
       messages: [],
     };
 
+  // Active Story Mode session (null when not in Story Mode)
   const activeStory: StorySession | null =
     stories.find((s) => s.id === activeStoryId) || null;
 
+  // Helper to format time & date strings
   const getFormattedTime = () => {
     const now = new Date();
     return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -117,6 +127,7 @@ export default function App() {
     return now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
+  // Human-like pause so consecutive chat bubbles arrive one after another.
   const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
   const handleLanguageChange = (newLang: AppLanguage) => {
@@ -134,6 +145,7 @@ export default function App() {
     saveSelectedModel(modelId);
   };
 
+  // Update specific character in state and storage
   const updateCharacter = (updater: (prev: Character) => Character) => {
     setCharacters((prevChars) => {
       const nextChars = prevChars.map((c) => {
@@ -160,13 +172,14 @@ export default function App() {
     });
   };
 
+  // Progression logic (Affection, Trust, Streak, Level)
   const applyProgression = (c: Character, affectionDelta: number = 0): Character => {
-    const clampedAffection = Math.max(-3, Math.min(1, affectionDelta));
-    const newAffection = Math.min(100, Math.max(0, (c.affection || 0) + clampedAffection));
-    const trustGain = clampedAffection > 0 ? 1 : 0;
-    const newTrust = Math.min(100, Math.max(0, (c.trust || 0) + trustGain));
-    const newLevel = Math.floor(newAffection / 20) + 1;
-
+  const clampedAffection = Math.max(-3, Math.min(1, affectionDelta));
+  const newAffection = Math.min(100, Math.max(0, (c.affection || 0) + clampedAffection));
+  const trustGain = clampedAffection > 0 ? 1 : 0;
+  const newTrust = Math.min(100, Math.max(0, (c.trust || 0) + trustGain));
+  const newLevel = Math.floor(newAffection / 20) + 1;
+    // Check streak
     const todayStr = new Date().toISOString().slice(0, 10);
     const lastDateStr = c.lastChatDate ? c.lastChatDate.slice(0, 10) : null;
     let newStreak = c.streak || 1;
@@ -197,6 +210,8 @@ export default function App() {
     };
   };
 
+  // Start talking with a character (from Home, Chat list, or Character Profile)
+  // Helper to extract recent chat messages to form the Meet Mode setting & conversational context
   const getChatContextForMeet = (char: Character): string => {
     const currSession =
       char.sessions?.find((s) => s.id === char.activeSessionId) ||
@@ -211,6 +226,7 @@ export default function App() {
       .join('\n');
   };
 
+  // Trigger Meet Mode generation: creates setting, atmosphere and opening dialogue using chat context
   const triggerMeetEncounter = async (char: Character) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -232,6 +248,7 @@ export default function App() {
       const rawText = res.text;
       if (!rawText) return;
 
+      // Extract [SETTING: ...] tag
       let detectedSetting = '';
       const settingMatch = rawText.match(/\[SETTING:\s*([^\]\n]+)\]/i);
       if (settingMatch && settingMatch[1]) {
@@ -277,6 +294,7 @@ export default function App() {
     }
   };
 
+  // End Meet Mode: creates an encounter card in chat history, archives encounter transcript, and returns to chat
   const handleEndMeetMode = () => {
     const encounter = activeCharacter.activeMeetEncounter;
     if (!encounter) {
@@ -333,9 +351,11 @@ export default function App() {
 
     setActiveMode('chat');
 
+    // Automatically have the character text the user upon getting back home from the meet
     triggerPostMeetFollowUp(activeCharacter, endedEncounter, targetSessionId);
   };
 
+  // Proactively starts chatting through the messaging app right after arriving back home from in-person meet
   const triggerPostMeetFollowUp = async (
     char: Character,
     endedEncounter: MeetEncounter,
@@ -375,6 +395,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
 
       const chunks = splitIntoBubbles(replyText);
 
+      // Deliver each bubble one at a time with a human typing pause in between.
       for (let idx = 0; idx < chunks.length; idx++) {
         const chunk = chunks[idx];
         if (idx > 0) await delay(bubbleDelayMs(idx - 1));
@@ -425,6 +446,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     }
   };
 
+  // Open read-only encounter transcript
   const handleOpenEncounterDetail = (encounterId: string) => {
     const enc = (activeCharacter.pastEncounters || []).find((e) => e.id === encounterId);
     if (enc) {
@@ -451,6 +473,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
       character.sessions?.[0];
     const sessionMessages = currSession?.messages || [];
 
+    // Proactive conversation start if no messages yet
     if (sessionMessages.length === 0) {
       const greeting = localizeCharacter(character, language).initialChatGreeting;
       if (greeting) {
@@ -497,6 +520,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     }
   };
 
+  // Handle Mode Change (Chat <-> Meet)
   const handleModeChange = (newMode: AppMode) => {
     if (activeMode === 'real' && newMode === 'chat') {
       if (activeCharacter.activeMeetEncounter && (activeCharacter.activeMeetEncounter.messages || []).length > 0) {
@@ -515,6 +539,10 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
       }
     }
   };
+
+  // ---------------------------------------------------------------------------
+  // Story Mode (interactive choose-your-own-adventure, separate from characters)
+  // ---------------------------------------------------------------------------
 
   const extractStoryActions = (text: string): string[] => {
     const matches = text.match(/\[ACTION:\s*([^\]]+)\]/g) || [];
@@ -535,6 +563,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     });
   };
 
+  // Delete a saved adventure (from the "Continue Story" list)
   const handleDeleteStory = (storyId: string) => {
     setStories((prev) => {
       const next = prev.filter((s) => s.id !== storyId);
@@ -544,6 +573,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     if (activeStoryId === storyId) setActiveStoryId(null);
   };
 
+  // Generate the opening scene for a brand-new adventure
   const triggerStoryOpening = async (story: StorySession) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -652,6 +682,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     setIsConversationOpen(false);
   };
 
+  // Proactive greeting trigger when character has no preset greeting
   const triggerProactiveGreeting = async (char: Character, mode: AppMode) => {
     setIsLoading(true);
     try {
@@ -672,6 +703,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
       if (mode === 'chat') {
         const chunks = splitIntoBubbles(replyText);
 
+        // Send each bubble one at a time so the character feels like a real texter.
         for (let idx = 0; idx < chunks.length; idx++) {
           const chunk = chunks[idx];
           if (idx > 0) await delay(bubbleDelayMs(idx - 1));
@@ -726,6 +758,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
     }
   };
 
+  // Send Message (in Chat Mode or Real Mode)
   const handleSendMessage = async (text: string, parts?: MessagePart[]) => {
     const userMsg: ChatMessage = {
       id: 'msg-' + Date.now(),
@@ -744,6 +777,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
 
     try {
       if (activeMode === 'real') {
+        // Meet Mode: Completely separate transcript from chat mode
         const currentEncounter = activeCharacter.activeMeetEncounter || {
           id: `meet-enc-${Date.now()}`,
           characterId: activeCharacter.id,
@@ -757,6 +791,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
 
         const updatedEncounterMessages = [...(currentEncounter.messages || []), userMsg];
 
+        // Store user's message immediately in the active meet encounter
         updateCharacter((c) => ({
           ...c,
           activeMeetEncounter: {
@@ -772,7 +807,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
           character: activeCharacter,
           userName: userProfile.name,
           userBio: userProfile.bio,
-          userGender: userProfile.gender,
+        userGender: userProfile.gender,
           mode: 'real',
           language,
           messages: updatedEncounterMessages
@@ -824,6 +859,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
           }, 3500);
         }
       } else if (activeMode === 'story') {
+        // Story Mode: operate on the active Story session (separate from characters)
         if (!activeStory) {
           setActiveMode('chat');
           return;
@@ -831,6 +867,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
         const storyId = activeStory.id;
         const updatedStoryMessages = [...(activeStory.messages || []), userMsg];
 
+        // Store the user's action immediately
         updateStory(storyId, (s) => ({
           ...s,
           updatedAt: Date.now(),
@@ -881,8 +918,10 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
           lastActions: modelActions,
         }));
       } else {
+        // Chat Mode: Session messages
         const updatedMessages = [...(activeSession.messages || []), userMsg];
 
+        // Store user's message immediately in the active chat session
         updateCharacter((c) => {
           const updatedSessions = c.sessions.map((s) => {
             if (s.id === c.activeSessionId) {
@@ -897,6 +936,7 @@ ${endedEncounter.summary ? `Summary: ${endedEncounter.summary}` : ''}`;
           };
         });
 
+        // Bridge memory: inject vivid recollection of the latest in-person meeting so the AI knows what happened!
         const pastMeets = activeCharacter.pastEncounters || [];
         const lastMeet = pastMeets[pastMeets.length - 1];
         let realModeRecollection = '';
@@ -918,11 +958,11 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
           character: activeCharacter,
           userName: userProfile.name,
           userBio: userProfile.bio,
-          userGender: userProfile.gender,
-          mode: 'chat',
-          language,
-          conversationSummary: activeSession.summary,
-          messages: updatedMessages
+        userGender: userProfile.gender,
+        mode: 'chat',
+        language,
+        conversationSummary: activeSession.summary,
+        messages: updatedMessages
             .filter((m) => m.role === 'user' || m.role === 'model')
             .slice(-80)
             .map((m) => ({
@@ -941,6 +981,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
 
         const chunks = splitIntoBubbles(replyText);
 
+        // Deliver each bubble separately, with a human typing pause between them.
         for (let idx = 0; idx < chunks.length; idx++) {
           const chunk = chunks[idx];
           if (idx > 0) await delay(bubbleDelayMs(idx - 1));
@@ -958,6 +999,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
           };
 
           updateCharacter((c) => {
+            // Only the final bubble carries the affection gain for this turn.
             const progressed = applyProgression(c, idx === chunks.length - 1 ? affectionDelta : 0);
             const updatedSessions = progressed.sessions.map((session) => {
               if (session.id === progressed.activeSessionId) {
@@ -973,6 +1015,8 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
           });
         }
 
+        // Rolling memory: periodically condense the conversation so early
+        // context survives long chats (once every 25 chat messages past 40).
         const chatMsgsForSummary = [...(activeSession.messages || [])].filter(
           (m) => m.mode === 'chat' && !m.isEncounterCard && m.role !== 'system'
         );
@@ -1011,6 +1055,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     }
   };
 
+  // Bookmark Toggle
   const handleBookmarkMessage = (msg: ChatMessage) => {
     updateCharacter((c) => {
       const currentBookmarks = c.bookmarks || [];
@@ -1035,6 +1080,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     });
   };
 
+  // Delete Message
   const handleDeleteMessage = (msgId: string) => {
     updateCharacter((c) => {
       const updatedSessions = c.sessions.map((s) => {
@@ -1050,6 +1096,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     });
   };
 
+  // Edit Message
   const handleEditMessage = (msgId: string, newContent: string) => {
     updateCharacter((c) => {
       const updatedSessions = c.sessions.map((s) => {
@@ -1067,14 +1114,17 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     });
   };
 
+  // Toggle Like Heart
   const handleToggleLike = () => {
     updateCharacter((c) => ({ ...c, liked: !c.liked }));
   };
 
+  // Chapter selection
   const handleSelectSession = (sessionId: string) => {
     updateCharacter((c) => ({ ...c, activeSessionId: sessionId }));
   };
 
+  // Chapter creation
   const handleCreateSession = (sessionName: string) => {
     const newSessionId = `sess-${activeCharacter.id}-${Date.now()}`;
     const newSession: Session = {
@@ -1091,6 +1141,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     }));
   };
 
+  // Chapter deletion (Allows users to delete chapters as requested)
   const handleDeleteSession = (sessionId: string) => {
     updateCharacter((c) => {
       const remainingSessions = (c.sessions || []).filter((s) => s.id !== sessionId);
@@ -1117,11 +1168,13 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     });
   };
 
+  // Save User Profile
   const handleSaveUserProfile = (profile: UserProfile) => {
     setUserProfile(profile);
     saveStoredUserProfile(profile);
   };
 
+  // Create or Update Custom Character
   const handleSaveCharacter = (charData: Partial<Character>) => {
     if (characterToEdit) {
       setCharacters((prev) => {
@@ -1153,6 +1206,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
     }
   };
 
+  // Delete Character
   const handleDeleteCharacter = (id: string) => {
     const char = characters.find((c) => c.id === id);
     if (!char) return;
@@ -1161,6 +1215,7 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
       updateCharacterById(id, (c) => ({
         ...c,
         hasChatted: false,
+        // Must match the fresh session id so new chat messages aren't lost
         activeSessionId: `sess-${c.id}-1`,
         activeMeetEncounter: null,
         pastEncounters: [],
@@ -1183,43 +1238,100 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
       }
     }
   };
-
   /* ============================================================
-     Group Chat Functions
-     ============================================================ */
-  const handleCreateGroup = (name: string, characterIds: string[]) => {
-    const newGroup: GroupChat = {
-      id: `group-${Date.now()}`,
-      name: name.trim() || 'New Group',
-      characterIds,
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    const next = [newGroup, ...groups];
-    setGroups(next);
-    saveGroups(next);
+   Group Chat Functions
+   ============================================================ */
+const handleCreateGroup = (name: string, characterIds: string[]) => {
+  const newGroup: GroupChat = {
+    id: `group-${Date.now()}`,
+    name: name.trim() || 'New Group',
+    characterIds,
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   };
+  const next = [newGroup, ...groups];
+  setGroups(next);
+  saveGroups(next);
+};
 
-  const handleDeleteGroup = (groupId: string) => {
-    const next = groups.filter((g) => g.id !== groupId);
-    setGroups(next);
-    saveGroups(next);
-  };
-
+const handleDeleteGroup = (groupId: string) => {
+  const next = groups.filter((g) => g.id !== groupId);
+  setGroups(next);
+  saveGroups(next);
+};
   const handleOpenGroup = (groupId: string) => {
-    setActiveGroupId(groupId);
+  setActiveGroupId(groupId);
+};
+  const handleSendGroupMessage = async (groupId: string, text: string) => {
+  const group = groups.find((g) => g.id === groupId);
+  if (!group || !text.trim()) return;
+
+  const userMsg: ChatMessage = {
+    id: `msg-${Date.now()}`,
+    role: 'user',
+    content: text,
+    parts: [{ text }],
+    timestamp: Date.now(),
+    time: getFormattedTime(),
+    date: getFormattedDate(),
+    mode: 'chat',
+    read: true,
   };
 
-  const handleSendGroupMessage = async (groupId: string, text: string) => {
-    const group = groups.find((g) => g.id === groupId);
-    if (!group || !text.trim()) return;
+  // Add user message immediately
+  const updatedMessages = [...group.messages, userMsg];
+  const nextGroups = groups.map((g) =>
+    g.id === groupId
+      ? { ...g, messages: updatedMessages, updatedAt: Date.now() }
+      : g
+  );
+  setGroups(nextGroups);
+  saveGroups(nextGroups);
 
-    const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      role: 'user',
-      content: text,
-      parts: [{ text }],
+  // Get the group's characters
+  const groupChars = group.characterIds
+    .map((id) => characters.find((c) => c.id === id))
+    .filter((c): c is Character => !!c);
+
+  if (groupChars.length === 0) return;
+
+  // Pick a random character to reply
+  const responder = groupChars[Math.floor(Math.random() * groupChars.length)];
+
+  setIsLoading(true);
+  try {
+    const res = await sendChatRequest({
+      character: responder,
+      userName: userProfile.name,
+      userBio: userProfile.bio,
+      userGender: userProfile.gender,
+      mode: 'chat',
+      language,
+      messages: updatedMessages
+        .filter((m) => m.role === 'user' || m.role === 'model')
+        .slice(-20)
+        .map((m) => ({
+          id: m.id,
+          role: m.role as 'user' | 'model',
+          parts: m.parts || [{ text: m.content }],
+          content: m.content,
+          timestamp: m.timestamp,
+          time: m.time,
+          date: m.date,
+          mode: m.mode,
+        })),
+      model: selectedModel || responder.model || 'gemini-3.1-flash-lite',
+    });
+
+    const replyText = res.text;
+    if (!replyText) return;
+
+    const modelMsg: ChatMessage = {
+      id: `msg-group-${Date.now()}`,
+      role: 'model',
+      content: replyText,
+      parts: [{ text: replyText }],
       timestamp: Date.now(),
       time: getFormattedTime(),
       date: getFormattedDate(),
@@ -1227,189 +1339,110 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
       read: true,
     };
 
-    const updatedMessages = [...group.messages, userMsg];
-    const nextGroups = groups.map((g) =>
+    const finalGroups = groups.map((g) =>
       g.id === groupId
-        ? { ...g, messages: updatedMessages, updatedAt: Date.now() }
+        ? {
+            ...g,
+            messages: [...g.messages, userMsg, modelMsg],
+            updatedAt: Date.now(),
+          }
         : g
     );
-    setGroups(nextGroups);
-    saveGroups(nextGroups);
+    setGroups(finalGroups);
+    saveGroups(finalGroups);
+  } catch (err: any) {
+    console.error('Group send error:', err);
+    setErrorMessage(err?.message || 'Group chat error');
+  } finally {
+    setIsLoading(false);
+  }
+};
 
-    const groupChars = group.characterIds
-      .map((id) => characters.find((c) => c.id === id))
-      .filter((c): c is Character => !!c);
-
-    if (groupChars.length === 0) return;
-
-    const responder = groupChars[Math.floor(Math.random() * groupChars.length)];
-
-    setIsLoading(true);
-    try {
-      const res = await sendChatRequest({
-        character: responder,
-        userName: userProfile.name,
-        userBio: userProfile.bio,
-        userGender: userProfile.gender,
-        mode: 'chat',
-        language,
-        messages: updatedMessages
-          .filter((m) => m.role === 'user' || m.role === 'model')
-          .slice(-20)
-          .map((m) => ({
-            id: m.id,
-            role: m.role as 'user' | 'model',
-            parts: m.parts || [{ text: m.content }],
-            content: m.content,
-            timestamp: m.timestamp,
-            time: m.time,
-            date: m.date,
-            mode: m.mode,
-          })),
-        model: selectedModel || responder.model || 'gemini-3.1-flash-lite',
-      });
-
-      const replyText = res.text;
-      if (!replyText) return;
-
-      const modelMsg: ChatMessage = {
-        id: `msg-group-${Date.now()}`,
-        role: 'model',
-        content: replyText,
-        parts: [{ text: replyText }],
-        timestamp: Date.now(),
-        time: getFormattedTime(),
-        date: getFormattedDate(),
-        mode: 'chat',
-        read: true,
-      };
-
-      const finalGroups = groups.map((g) =>
-        g.id === groupId
-          ? {
-              ...g,
-              messages: [...g.messages, userMsg, modelMsg],
-              updatedAt: Date.now(),
-            }
-          : g
-      );
-      setGroups(finalGroups);
-      saveGroups(finalGroups);
-    } catch (err: any) {
-      console.error('Group send error:', err);
-      setErrorMessage(err?.message || 'Group chat error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  // Compute unread count for bottom nav badge
   const unreadChatCount = characters.filter(
     (c) => c.hasChatted && (c.sessions?.[0]?.messages?.length || 0) > 0
   ).length;
 
   return (
     <React.Suspense fallback={<FullScreenLoader />}>
-      <div className="h-full w-full flex flex-col bg-[#1a1218] text-white font-sans overflow-hidden" data-theme={theme}>
-        {isConversationOpen && activeMode !== 'story' && !activeGroupId && (
-          <Header
-            activeMode={activeMode}
-            onModeChange={handleModeChange}
-            activeCharacter={activeCharacter}
-            activeChapterName={activeMode === 'real' ? (activeCharacter.activeMeetEncounter?.title || activeSession.name) : activeSession.name}
-            onBackToHome={() => setIsConversationOpen(false)}
-            onOpenChapterSheet={() => setIsChapterSheetOpen(true)}
-            onOpenBookmarks={() => setIsBookmarksOpen(true)}
-            onOpenProfile={() => setProfileModalCharacter(activeCharacter)}
-            onToggleLike={handleToggleLike}
-            onOpenDonate={() => setIsDonateModalOpen(true)}
-            onEndMeetMode={handleEndMeetMode}
-            language={language}
-            onLanguageChange={handleLanguageChange}
-          />
-        )}
+    <div className="h-full w-full flex flex-col bg-[#1a1218] text-white font-sans overflow-hidden" data-theme={theme}>
+      {/* Top Header when inside an active conversation (Chat or Meet Mode) */}
+      {isConversationOpen && activeMode !== 'story' && (
+        <Header
+          activeMode={activeMode}
+          onModeChange={handleModeChange}
+          activeCharacter={activeCharacter}
+          activeChapterName={activeMode === 'real' ? (activeCharacter.activeMeetEncounter?.title || activeSession.name) : activeSession.name}
+          onBackToHome={() => setIsConversationOpen(false)}
+          onOpenChapterSheet={() => setIsChapterSheetOpen(true)}
+          onOpenBookmarks={() => setIsBookmarksOpen(true)}
+          onOpenProfile={() => setProfileModalCharacter(activeCharacter)}
+          onToggleLike={handleToggleLike}
+          onOpenDonate={() => setIsDonateModalOpen(true)}
+          onEndMeetMode={handleEndMeetMode}
+          language={language}
+          onLanguageChange={handleLanguageChange}
+        />
+      )}
 
-        {!apiKeyBannerDismissed && getCustomApiKeys().length === 0 && (
-          <div className="bg-[#ff85a2]/15 border-b border-[#ff85a2]/40 text-white px-4 py-2.5 text-xs flex items-center justify-between gap-3 shrink-0 z-50">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#ff85a2] animate-pulse shrink-0" />
-              <span className="truncate">{t.apiKeyBanner}</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setIsSettingsOpen(true)}
-                className="px-2.5 py-1 rounded-md bg-[#ff85a2] text-[#1a1218] font-semibold hover:bg-[#ff9bb2] transition-colors"
-              >
-                {t.apiKeyBannerAction}
-              </button>
-              <button
-                onClick={() => {
-                  localStorage.setItem('aip_api_key_banner_dismissed', '1');
-                  setApiKeyBannerDismissed(true);
-                }}
-                className="p-1 rounded-md hover:bg-white/10 text-white/70"
-                aria-label={t.apiKeyBannerDismiss}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {/* Onboarding: prompt to add a free Gemini API key when none is stored yet */}
+      {!apiKeyBannerDismissed && getCustomApiKeys().length === 0 && (
+        <div className="bg-[#ff85a2]/15 border-b border-[#ff85a2]/40 text-white px-4 py-2.5 text-xs flex items-center justify-between gap-3 shrink-0 z-50">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[#ff85a2] animate-pulse shrink-0" />
+            <span className="truncate">{t.apiKeyBanner}</span>
           </div>
-        )}
-
-        {errorMessage && (
-          <div className="bg-rose-900/90 border-b border-rose-500 text-white px-4 py-2 text-xs flex items-center justify-between shadow-md shrink-0 z-50">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-300" />
-              <span>{errorMessage}</span>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setErrorMessage(null)}
-              className="p-1 rounded-md hover:bg-rose-800 text-rose-200"
-              aria-label={t.dismissError}
+              onClick={() => setIsSettingsOpen(true)}
+              className="px-2.5 py-1 rounded-md bg-[#ff85a2] text-[#1a1218] font-semibold hover:bg-[#ff9bb2] transition-colors"
+            >
+              {t.apiKeyBannerAction}
+            </button>
+            <button
+              onClick={() => {
+                localStorage.setItem('aip_api_key_banner_dismissed', '1');
+                setApiKeyBannerDismissed(true);
+              }}
+              className="p-1 rounded-md hover:bg-white/10 text-white/70"
+              aria-label={t.apiKeyBannerDismiss}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-        )}
+        </div>
+      )}
 
-        <main className="flex-1 flex flex-col overflow-hidden relative">
-          {activeGroupId && groups.find((g) => g.id === activeGroupId) ? (
-            <GroupChatView
-              group={groups.find((g) => g.id === activeGroupId)!}
-              characters={characters}
-              isLoading={isLoading}
-              onSendMessage={handleSendGroupMessage}
-              onBack={() => setActiveGroupId(null)}
-              language={language}
-            />
-          ) : isConversationOpen ? (
-            activeMode === 'story' ? (
-              activeStory ? (
-                <StoryModeView
-                  story={activeStory}
-                  isLoading={isLoading}
-                  onSendMessage={handleSendMessage}
-                  onExitStory={handleExitStory}
-                  language={language}
-                />
-              ) : (
-                <ChatModeView
-                  character={activeCharacter}
-                  messages={activeSession.messages || []}
-                  isLoading={isLoading}
-                  onSendMessage={handleSendMessage}
-                  onBookmarkMessage={handleBookmarkMessage}
-                  onDeleteMessage={handleDeleteMessage}
-                  onEditMessage={handleEditMessage}
-                  affectionNotification={affectionNotification}
-                  onOpenDonate={() => setIsDonateModalOpen(true)}
-                  onOpenEncounterDetail={handleOpenEncounterDetail}
-                  onStartStory={handleStartStory}
-                  stories={stories}
-                  onOpenStory={handleOpenStory}
-                  language={language}
-                />
-              )
-            ) : activeMode === 'chat' ? (
+      {/* Error notification banner */}
+      {errorMessage && (
+        <div className="bg-rose-900/90 border-b border-rose-500 text-white px-4 py-2 text-xs flex items-center justify-between shadow-md shrink-0 z-50">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-300" />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            onClick={() => setErrorMessage(null)}
+            className="p-1 rounded-md hover:bg-rose-800 text-rose-200"
+            aria-label={t.dismissError}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main View Area */}
+      <main className="flex-1 flex flex-col overflow-hidden relative">
+        {isConversationOpen ? (
+          activeMode === 'story' ? (
+            activeStory ? (
+              <StoryModeView
+                story={activeStory}
+                isLoading={isLoading}
+                onSendMessage={handleSendMessage}
+                onExitStory={handleExitStory}
+                language={language}
+              />
+            ) : (
               <ChatModeView
                 character={activeCharacter}
                 messages={activeSession.messages || []}
@@ -1426,182 +1459,202 @@ ${lastMeet.summary ? `Summary: ${lastMeet.summary}` : ''}`;
                 onOpenStory={handleOpenStory}
                 language={language}
               />
-            ) : (
-              <RealModeView
-                character={activeCharacter}
-                messages={activeCharacter.activeMeetEncounter?.messages || []}
-                isLoading={isLoading}
-                onSendMessage={handleSendMessage}
-                onBookmarkMessage={handleBookmarkMessage}
-                onDeleteMessage={handleDeleteMessage}
-                chapterName={activeCharacter.activeMeetEncounter?.title || activeSession.name}
-                setting={activeCharacter.activeMeetEncounter?.setting}
-                onEndMeetMode={handleEndMeetMode}
-                language={language}
-              />
             )
+          ) : activeMode === 'chat' ? (
+            <ChatModeView
+              character={activeCharacter}
+              messages={activeSession.messages || []}
+              isLoading={isLoading}
+              onSendMessage={handleSendMessage}
+              onBookmarkMessage={handleBookmarkMessage}
+              onDeleteMessage={handleDeleteMessage}
+              onEditMessage={handleEditMessage}
+              affectionNotification={affectionNotification}
+              onOpenDonate={() => setIsDonateModalOpen(true)}
+              onOpenEncounterDetail={handleOpenEncounterDetail}
+              onStartStory={handleStartStory}
+              stories={stories}
+              onOpenStory={handleOpenStory}
+              language={language}
+            />
           ) : (
-            <>
-              {activeTab === 'home' && (
-                <HomeTab
-                  characters={characters}
-                  onSelectAndTalk={(char, mode) => handleStartConversation(char, mode)}
-                  onOpenCharacterProfile={(char) => setProfileModalCharacter(char)}
-                  onOpenSettings={() => setIsSettingsOpen(true)}
-                  onOpenDonate={() => setIsDonateModalOpen(true)}
-                  language={language}
-                  onLanguageChange={handleLanguageChange}
-                  onStartStory={handleStartStory}
-                  stories={stories}
-                  onOpenStory={handleOpenStory}
-                  onDeleteStory={handleDeleteStory}
-                  onStartStoryCustom={handleStartStoryCustom}
-                />
-              )}
+            <RealModeView
+              character={activeCharacter}
+              messages={activeCharacter.activeMeetEncounter?.messages || []}
+              isLoading={isLoading}
+              onSendMessage={handleSendMessage}
+              onBookmarkMessage={handleBookmarkMessage}
+              onDeleteMessage={handleDeleteMessage}
+              chapterName={activeCharacter.activeMeetEncounter?.title || activeSession.name}
+              setting={activeCharacter.activeMeetEncounter?.setting}
+              onEndMeetMode={handleEndMeetMode}
+              language={language}
+            />
+          )
+        ) : (
+          <>
+            {activeTab === 'home' && (
+              <HomeTab
+                characters={characters}
+                onSelectAndTalk={(char, mode) => handleStartConversation(char, mode)}
+                onOpenCharacterProfile={(char) => setProfileModalCharacter(char)}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenDonate={() => setIsDonateModalOpen(true)}
+                language={language}
+                onLanguageChange={handleLanguageChange}
+                onStartStory={handleStartStory}
+                stories={stories}
+                onOpenStory={handleOpenStory}
+                onDeleteStory={handleDeleteStory}
+                onStartStoryCustom={handleStartStoryCustom}
+              />
+            )}
 
-              {activeTab === 'chat' && (
-                <ChatTab
-                  characters={characters}
-                  activeCharacterId={activeCharacterId}
-                  onOpenConversation={(char, mode) => handleStartConversation(char, mode)}
-                  onOpenCreateCharacter={() => {
-                    setCharacterToEdit(null);
-                    setIsCharacterModalOpen(true);
-                  }}
-                  onOpenEditCharacter={(char) => {
-                    setCharacterToEdit(char);
-                    setIsCharacterModalOpen(true);
-                  }}
-                  onDeleteCharacter={handleDeleteCharacter}
-                  onOpenSettings={() => setIsSettingsOpen(true)}
-                  onGoToHome={() => setActiveTab('home')}
-                  language={language}
-                  onLanguageChange={handleLanguageChange}
-                  groups={groups}
-                  onOpenGroup={handleOpenGroup}
-                  onCreateGroup={handleCreateGroup}
-                  onDeleteGroup={handleDeleteGroup}
-                />
-              )}
+            {activeTab === 'chat' && (
+              <ChatTab
+                characters={characters}
+                activeCharacterId={activeCharacterId}
+                onOpenConversation={(char, mode) => handleStartConversation(char, mode)}
+                onOpenCreateCharacter={() => {
+                  setCharacterToEdit(null);
+                  setIsCharacterModalOpen(true);
+                }}
+                onOpenEditCharacter={(char) => {
+                  setCharacterToEdit(char);
+                  setIsCharacterModalOpen(true);
+                }}
+                onDeleteCharacter={handleDeleteCharacter}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onGoToHome={() => setActiveTab('home')}
+                language={language}
+                onLanguageChange={handleLanguageChange}
+              />
+            )}
 
-              {activeTab === 'profile' && (
-                <ProfileTab
-                  userProfile={userProfile}
-                  characters={characters}
-                  onSaveProfile={handleSaveUserProfile}
-                  onOpenSettings={() => setIsSettingsOpen(true)}
-                  onOpenDonate={() => setIsDonateModalOpen(true)}
-                  language={language}
-                  onLanguageChange={handleLanguageChange}
-                />
-              )}
-            </>
-          )}
-        </main>
-
-        {!isConversationOpen && !activeGroupId && (
-          <BottomNav
-            activeTab={activeTab}
-            onTabChange={(tab) => {
-              setActiveTab(tab);
-              setIsConversationOpen(false);
-            }}
-            unreadChatCount={unreadChatCount}
-            language={language}
-          />
+            {activeTab === 'profile' && (
+              <ProfileTab
+                userProfile={userProfile}
+                characters={characters}
+                onSaveProfile={handleSaveUserProfile}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenDonate={() => setIsDonateModalOpen(true)}
+                language={language}
+                onLanguageChange={handleLanguageChange}
+              />
+            )}
+          </>
         )}
+      </main>
 
-        <CharacterModal
-          isOpen={isCharacterModalOpen}
-          onClose={() => {
-            setIsCharacterModalOpen(false);
-            setCharacterToEdit(null);
+      {/* Bottom Navigation Bar */}
+      {!isConversationOpen && (
+        <BottomNav
+          activeTab={activeTab}
+          onTabChange={(tab) => {
+            setActiveTab(tab);
+            setIsConversationOpen(false);
           }}
-          characterToEdit={characterToEdit}
-          onSave={handleSaveCharacter}
-          onDelete={handleDeleteCharacter}
+          unreadChatCount={unreadChatCount}
           language={language}
         />
+      )}
 
-        <ProfileModal
-          isOpen={!!profileModalCharacter}
-          onClose={() => setProfileModalCharacter(null)}
-          character={profileModalCharacter}
-          onOpenEdit={() => {
-            if (profileModalCharacter && !profileModalCharacter.isDefault) {
-              setCharacterToEdit(profileModalCharacter);
-              setIsCharacterModalOpen(true);
-              setProfileModalCharacter(null);
-            }
-          }}
-          onStartConversation={(char, mode) => {
+      {/* Modals & Drawers */}
+      <CharacterModal
+        isOpen={isCharacterModalOpen}
+        onClose={() => {
+          setIsCharacterModalOpen(false);
+          setCharacterToEdit(null);
+        }}
+        characterToEdit={characterToEdit}
+        onSave={handleSaveCharacter}
+        onDelete={handleDeleteCharacter}
+        language={language}
+      />
+
+      {/* Character Profile Modal */}
+      <ProfileModal
+        isOpen={!!profileModalCharacter}
+        onClose={() => setProfileModalCharacter(null)}
+        character={profileModalCharacter}
+        onOpenEdit={() => {
+          if (profileModalCharacter && !profileModalCharacter.isDefault) {
+            setCharacterToEdit(profileModalCharacter);
+            setIsCharacterModalOpen(true);
             setProfileModalCharacter(null);
-            handleStartConversation(char, mode);
-          }}
-          language={language}
-        />
+          }
+        }}
+        onStartConversation={(char, mode) => {
+          setProfileModalCharacter(null);
+          handleStartConversation(char, mode);
+        }}
+        language={language}
+      />
 
-        <ChapterSheet
-          isOpen={isChapterSheetOpen}
-          onClose={() => setIsChapterSheetOpen(false)}
-          sessions={activeCharacter.sessions || []}
-          activeSessionId={activeCharacter.activeSessionId}
-          onSelectSession={handleSelectSession}
-          onCreateSession={handleCreateSession}
-          onDeleteSession={handleDeleteSession}
-          language={language}
-        />
+      <ChapterSheet
+        isOpen={isChapterSheetOpen}
+        onClose={() => setIsChapterSheetOpen(false)}
+        sessions={activeCharacter.sessions || []}
+        activeSessionId={activeCharacter.activeSessionId}
+        onSelectSession={handleSelectSession}
+        onCreateSession={handleCreateSession}
+        onDeleteSession={handleDeleteSession}
+        language={language}
+      />
 
-        <BookmarksDrawer
-          isOpen={isBookmarksOpen}
-          onClose={() => setIsBookmarksOpen(false)}
-          bookmarks={activeCharacter.bookmarks || []}
-          onSelectBookmark={(_bm) => {
-            setIsBookmarksOpen(false);
-          }}
-          onDeleteBookmark={(bmId) => {
-            updateCharacter((c) => ({
-              ...c,
-              bookmarks: (c.bookmarks || []).filter((b) => b.id !== bmId),
-            }));
-          }}
-          language={language}
-        />
+      <BookmarksDrawer
+        isOpen={isBookmarksOpen}
+        onClose={() => setIsBookmarksOpen(false)}
+        bookmarks={activeCharacter.bookmarks || []}
+        onSelectBookmark={(_bm) => {
+          setIsBookmarksOpen(false);
+        }}
+        onDeleteBookmark={(bmId) => {
+          updateCharacter((c) => ({
+            ...c,
+            bookmarks: (c.bookmarks || []).filter((b) => b.id !== bmId),
+          }));
+        }}
+        language={language}
+      />
 
-        <SettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          activeCharacter={activeCharacter}
-          activeSession={activeSession}
-          onDataImported={() => {
-            setCharacters(getStoredCharacters());
-            setUserProfile(getStoredUserProfile());
-          }}
-          selectedModel={selectedModel}
-          onSelectModel={handleModelChange}
-          language={language}
-          onLanguageChange={handleLanguageChange}
-          theme={theme}
-          onThemeChange={handleThemeChange}
-          onOpenDonate={() => setIsDonateModalOpen(true)}
-        />
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        activeCharacter={activeCharacter}
+        activeSession={activeSession}
+        onDataImported={() => {
+          setCharacters(getStoredCharacters());
+          setUserProfile(getStoredUserProfile());
+        }}
+        selectedModel={selectedModel}
+        onSelectModel={handleModelChange}
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        theme={theme}
+        onThemeChange={handleThemeChange}
+        onOpenDonate={() => setIsDonateModalOpen(true)}
+      />
 
-        <DonateModal
-          isOpen={isDonateModalOpen}
-          onClose={() => setIsDonateModalOpen(false)}
-          language={language}
-        />
+      {/* KBZPay QR Donate Modal */}
+      <DonateModal
+        isOpen={isDonateModalOpen}
+        onClose={() => setIsDonateModalOpen(false)}
+        language={language}
+      />
 
-        <EncounterDetailModal
-          isOpen={!!viewingEncounter}
-          encounter={viewingEncounter}
-          character={activeCharacter}
-          language={language}
-          onClose={() => setViewingEncounter(null)}
-        />
+      {/* Meet Encounter Detail Modal (Read-only view of archived Meet Mode) */}
+      <EncounterDetailModal
+        isOpen={!!viewingEncounter}
+        encounter={viewingEncounter}
+        character={activeCharacter}
+        language={language}
+        onClose={() => setViewingEncounter(null)}
+      />
 
-        <OfflineIndicator language={language} />
-      </div>
+      {/* Offline Status Connectivity Banner */}
+      <OfflineIndicator language={language} />
+    </div>
     </React.Suspense>
   );
 }
