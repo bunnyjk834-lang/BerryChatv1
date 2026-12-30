@@ -1472,14 +1472,14 @@ const handleDeleteGroup = (groupId: string) => {
               onEndMeetMode={handleEndMeetMode}
               language={language}
             />
-            ) : activeGroupId && groups.find((g) => g.id === activeGroupId) ? (
-  <GroupChatView
-    group={groups.find((g) => g.id === activeGroupId)!}
-    characters={characters}
-    isLoading={isLoading}
-    onSendMessage={handleSendGroupMessage}
-    onBack={() => setActiveGroupId(null)}
-    language={language}
+              ) : activeGroupId && groups.find((g) => g.id === activeGroupId) ? (
+              <GroupChatView
+              group={groups.find((g) => g.id === activeGroupId)!}
+              characters={characters}
+              isLoading={isLoading}
+              onSendMessage={handleSendGroupMessage}
+              onBack={() => setActiveGroupId(null)}
+              language={language}
   />
 ) : (
   <>
