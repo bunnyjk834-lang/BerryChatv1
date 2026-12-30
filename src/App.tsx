@@ -1490,11 +1490,19 @@ const handleDeleteGroup = (groupId: string) => {
               onEndMeetMode={handleEndMeetMode}
               language={language}
             />
-          )
-        ) : (
-          <>
-            {activeTab === 'home' && (
-              <HomeTab
+          ) : activeGroupId && groups.find((g) => g.id === activeGroupId) ? (
+  <GroupChatView
+    group={groups.find((g) => g.id === activeGroupId)!}
+    characters={characters}
+    isLoading={isLoading}
+    onSendMessage={handleSendGroupMessage}
+    onBack={() => setActiveGroupId(null)}
+    language={language}
+  />
+) : (
+  <>
+{activeTab === 'home' && (
+  <HomeTab
                 characters={characters}
                 onSelectAndTalk={(char, mode) => handleStartConversation(char, mode)}
                 onOpenCharacterProfile={(char) => setProfileModalCharacter(char)}
