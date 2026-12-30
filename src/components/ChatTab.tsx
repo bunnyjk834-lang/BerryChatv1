@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Character, AppMode, AppLanguage } from '../types';
+import { Character, AppMode, AppLanguage, GroupChat } from '../types';
 import {
   Plus,
   Search,
@@ -25,6 +25,10 @@ interface ChatTabProps {
   onGoToHome: () => void;
   language: AppLanguage;
   onLanguageChange: (lang: AppLanguage) => void;
+  groups: GroupChat[];
+onOpenGroup: (groupId: string) => void;
+onCreateGroup: (name: string, characterIds: string[]) => void;
+onDeleteGroup: (groupId: string) => void;
 }
 
 export const ChatTab: React.FC<ChatTabProps> = ({
@@ -38,6 +42,10 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onGoToHome,
   language,
   onLanguageChange,
+  groups,
+onOpenGroup,
+onCreateGroup,
+onDeleteGroup,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
