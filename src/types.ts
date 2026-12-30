@@ -160,3 +160,12 @@ export interface KeyHealthInfo {
   failCount: number;
   lastError: string | null;
 }
+
+export interface GroupChat {
+  id: string;
+  name: string;
+  characterIds: string[];
+  messages: ChatMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
