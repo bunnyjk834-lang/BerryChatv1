@@ -1258,6 +1258,100 @@ const handleDeleteGroup = (groupId: string) => {
   setGroups(next);
   saveGroups(next);
 };
+  const handleSendGroupMessage = async (groupId: string, text: string) => {
+  const group = groups.find((g) => g.id === groupId);
+  if (!group || !text.trim()) return;
+
+  const userMsg: ChatMessage = {
+    id: `msg-${Date.now()}`,
+    role: 'user',
+    content: text,
+    parts: [{ text }],
+    timestamp: Date.now(),
+    time: getFormattedTime(),
+    date: getFormattedDate(),
+    mode: 'chat',
+    read: true,
+  };
+
+  // Add user message immediately
+  const updatedMessages = [...group.messages, userMsg];
+  const nextGroups = groups.map((g) =>
+    g.id === groupId
+      ? { ...g, messages: updatedMessages, updatedAt: Date.now() }
+      : g
+  );
+  setGroups(nextGroups);
+  saveGroups(nextGroups);
+
+  // Get the group's characters
+  const groupChars = group.characterIds
+    .map((id) => characters.find((c) => c.id === id))
+    .filter((c): c is Character => !!c);
+
+  if (groupChars.length === 0) return;
+
+  // Pick a random character to reply
+  const responder = groupChars[Math.floor(Math.random() * groupChars.length)];
+
+  setIsLoading(true);
+  try {
+    const res = await sendChatRequest({
+      character: responder,
+      userName: userProfile.name,
+      userBio: userProfile.bio,
+      userGender: userProfile.gender,
+      mode: 'chat',
+      language,
+      messages: updatedMessages
+        .filter((m) => m.role === 'user' || m.role === 'model')
+        .slice(-20)
+        .map((m) => ({
+          id: m.id,
+          role: m.role as 'user' | 'model',
+          parts: m.parts || [{ text: m.content }],
+          content: m.content,
+          timestamp: m.timestamp,
+          time: m.time,
+          date: m.date,
+          mode: m.mode,
+        })),
+      model: selectedModel || responder.model || 'gemini-3.1-flash-lite',
+    });
+
+    const replyText = res.text;
+    if (!replyText) return;
+
+    const modelMsg: ChatMessage = {
+      id: `msg-group-${Date.now()}`,
+      role: 'model',
+      content: replyText,
+      parts: [{ text: replyText }],
+      timestamp: Date.now(),
+      time: getFormattedTime(),
+      date: getFormattedDate(),
+      mode: 'chat',
+      read: true,
+    };
+
+    const finalGroups = groups.map((g) =>
+      g.id === groupId
+        ? {
+            ...g,
+            messages: [...g.messages, userMsg, modelMsg],
+            updatedAt: Date.now(),
+          }
+        : g
+    );
+    setGroups(finalGroups);
+    saveGroups(finalGroups);
+  } catch (err: any) {
+    console.error('Group send error:', err);
+    setErrorMessage(err?.message || 'Group chat error');
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   // Compute unread count for bottom nav badge
   const unreadChatCount = characters.filter(
