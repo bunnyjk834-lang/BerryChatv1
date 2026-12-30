@@ -1442,24 +1442,6 @@ const handleDeleteGroup = (groupId: string) => {
                 onExitStory={handleExitStory}
                 language={language}
               />
-            ) : (
-              <ChatModeView
-                character={activeCharacter}
-                messages={activeSession.messages || []}
-                isLoading={isLoading}
-                onSendMessage={handleSendMessage}
-                onBookmarkMessage={handleBookmarkMessage}
-                onDeleteMessage={handleDeleteMessage}
-                onEditMessage={handleEditMessage}
-                affectionNotification={affectionNotification}
-                onOpenDonate={() => setIsDonateModalOpen(true)}
-                onOpenEncounterDetail={handleOpenEncounterDetail}
-                onStartStory={handleStartStory}
-                stories={stories}
-                onOpenStory={handleOpenStory}
-                language={language}
-              />
-            )
           ) : activeMode === 'chat' ? (
             <ChatModeView
               character={activeCharacter}
