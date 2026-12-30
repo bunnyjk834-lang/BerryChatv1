@@ -356,6 +356,7 @@ onDeleteGroup,
           </div>
         </div>
       )}
+      </div>
     <GroupCreateModal
   isOpen={isGroupModalOpen}
   onClose={() => setIsGroupModalOpen(false)}
