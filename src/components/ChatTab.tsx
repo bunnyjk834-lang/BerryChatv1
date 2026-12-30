@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Character, AppMode, AppLanguage, GroupChat } from '../types';
+import { Character, AppMode, AppLanguage } from '../types';
 import {
   Plus,
   Search,
@@ -13,7 +13,6 @@ import {
   Globe,
 } from 'lucide-react';
 import { getTranslation, localizeCharacter } from '../utils/i18n';
-import { GroupCreateModal } from './GroupCreateModal';
 
 interface ChatTabProps {
   characters: Character[];
@@ -25,11 +24,7 @@ interface ChatTabProps {
   onOpenSettings: () => void;
   onGoToHome: () => void;
   language: AppLanguage;
-  onLanguageChange: (lang: AppLanguage) => void;
-  groups: GroupChat[];
-onOpenGroup: (groupId: string) => void;
-onCreateGroup: (name: string, characterIds: string[]) => void;
-onDeleteGroup: (groupId: string) => void;
+  onLanguageChange: (lang: AppLanguage) => void:
 }
 
 export const ChatTab: React.FC<ChatTabProps> = ({
@@ -43,15 +38,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onGoToHome,
   language,
   onLanguageChange,
-  groups,
-onOpenGroup,
-onCreateGroup,
-onDeleteGroup,
-}) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
-
+ }) => {
   const t = getTranslation(language);
 
   // Helper to compute latest activity timestamp like Telegram
@@ -356,14 +343,6 @@ onDeleteGroup,
           </div>
         </div>
       )}
-      </div>
-    <GroupCreateModal
-  isOpen={isGroupModalOpen}
-  onClose={() => setIsGroupModalOpen(false)}
-  characters={characters}
-  onCreate={onCreateGroup}
-  language={language}
-/>
    </div>
   );
 };
