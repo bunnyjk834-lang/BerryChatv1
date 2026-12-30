@@ -1,4 +1,4 @@
-import { Character, ChatMessage, RealModeEncounter, Session, Bookmark, KeyHealthInfo, UserProfile, AppLanguage, StorySession, StoryGenre } from '../types';
+import { Character, ChatMessage, RealModeEncounter, Session, Bookmark, KeyHealthInfo, GroupChat, UserProfile, AppLanguage, StorySession, MeetEncounter } from '../types';
 import { DEFAULT_CHARACTERS } from '../data/defaultCharacters';
 import { getTranslation } from './i18n';
 
