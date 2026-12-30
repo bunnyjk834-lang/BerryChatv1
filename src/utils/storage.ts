@@ -521,3 +521,27 @@ export function exportSessionAsMarkdown(character: Character, session: Session):
   });
   return md;
 }
+
+/* ============================================================
+   Group Chat Storage
+   ============================================================ */
+const GROUPS_KEY = 'berrychat_groups_v1';
+
+export function getStoredGroups(): GroupChat[] {
+  try {
+    const raw = localStorage.getItem(GROUPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveGroups(groups: GroupChat[]): void {
+  try {
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+  } catch (e) {
+    console.error('Failed to save groups', e);
+  }
+}
