@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AppMode, Character, ChatMessage, MessagePart, Bookmark, Session, UserProfile, AppLanguage, MeetEncounter, StoryGenre, StorySession } from './types';
+import { AppMode, Character, ChatMessage, MessagePart, Bookmark, Session, UserProfile, AppLanguage, MeetEncounter, StoryGenre, StorySession, GroupChat } from './types';
 import {
   getStoredCharacters,
   saveCharacters,
@@ -19,6 +19,8 @@ import {
   saveStoredStories,
   storyGenreLabel,
   storyGenreEmoji,
+  getStoredGroups,
+  saveGroups
 } from './utils/storage';
 import { Header } from './components/Header';
 import { HomeTab } from './components/HomeTab';
