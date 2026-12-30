@@ -1536,6 +1536,10 @@ const handleDeleteGroup = (groupId: string) => {
                 onGoToHome={() => setActiveTab('home')}
                 language={language}
                 onLanguageChange={handleLanguageChange}
+                groups={groups}
+onOpenGroup={handleOpenGroup}
+onCreateGroup={handleCreateGroup}
+onDeleteGroup={handleDeleteGroup}
               />
             )}
 
