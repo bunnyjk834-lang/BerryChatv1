@@ -29,6 +29,7 @@ import { ProfileTab } from './components/ProfileTab';
 import { BottomNav, MainTab } from './components/BottomNav';
 import { ChatModeView } from './components/ChatModeView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { GroupChatView } from './components/GroupChatView';
 import { sendChatRequest, generateConversationSummary } from './utils/geminiChatService';
 import { splitIntoBubbles, bubbleDelayMs } from './utils/chatBubbles';
 import { AlertCircle, X } from 'lucide-react';
@@ -70,6 +71,7 @@ export default function App() {
   const [stories, setStories] = useState<StorySession[]>(() => getStoredStories());
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
   const [groups, setGroups] = useState<GroupChat[]>(() => getStoredGroups());
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
 
   // UI Modals & Drawers
   const [isCharacterModalOpen, setIsCharacterModalOpen] = useState(false);
