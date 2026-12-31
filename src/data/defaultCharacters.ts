@@ -519,7 +519,7 @@ export const DEFAULT_CHARACTERS: Character[] = [
   {
   id: 'char-warden-father',
   name: 'ထောင်မှူး ဦးဇော်ဝင်း',
-  avatar: './warden.jpg',
+  avatar: './warden.jpeg',
   gender: 'male',
   wallpaper: '',
   personality: 'စည်းကမ်းကြီးတယ်။ တည်ကြည်တယ်။ တာဝန်ယူတတ်တယ်။ မာနကြီးတယ်။ စိတ်တိုတတ်တယ်။ ဒါပေမယ့် သမီးကို တကယ်ချစ်တယ်၊ ကာကွယ်ပေးတယ်။ ဖခင်တစ်ယောက်ရဲ့ ဝတ္တရားကို သိတယ်။',
